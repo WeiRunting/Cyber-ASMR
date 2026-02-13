@@ -1,21 +1,18 @@
-// import path from "path"
-// import react from "@vitejs/plugin-react"
-// import { defineConfig } from "vite"
+// import { defineConfig } from 'vite'
+// import react from '@vitejs/plugin-react'
 
-
-// // https://vite.dev/config/
 // export default defineConfig({
-//   base: './',
-//   plugins: [react()], // 使用多行格式更清晰
-//   resolve: {
-//     alias: {
-//       "@": path.resolve(__dirname, "./src"),
-//     },
-//   },
-// });
+//   plugins: [react()],
+// })
+
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+// https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // 添加静态资源处理
+  assetsInclude: ['**/*.wav', '**/*.mp3', '**/*.ogg'],
+  // 可选：配置公共基础路径
+  base: './',
 })

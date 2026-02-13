@@ -7,30 +7,89 @@
 //   code: string;
 //   icon: React.ElementType;
 //   color: string;
+//   audioUrl: string; // 新增：音频文件URL
 // }
 
 // const soundOptions: SoundOption[] = [
-//   { id: 'rain', name: '雨声', code: 'RAIN', icon: CloudRain, color: '#00f5ff' },
-//   { id: 'waves', name: '海浪', code: 'WAVES', icon: Waves, color: '#00ff88' },
-//   { id: 'leaves', name: '树叶', code: 'LEAVES', icon: Leaf, color: '#8b5cf6' },
-//   { id: 'fire', name: '篝火', code: 'FIRE', icon: Flame, color: '#ff0040' },
-//   { id: 'chewing', name: '咀嚼', code: 'CHEW', icon: Cookie, color: '#fbbf24' },
+//   { 
+//     id: 'rain', 
+//     name: '雨声', 
+//     code: 'RAIN', 
+//     icon: CloudRain, 
+//     color: '#00f5ff',
+//     audioUrl: 'public/audio/rain.wav' // 假设音频文件放在 public/audio/ 目录下
+//   },
+//   { 
+//     id: 'waves', 
+//     name: '海浪', 
+//     code: 'WAVES', 
+//     icon: Waves, 
+//     color: '#00ff88',
+//     audioUrl: 'public/audio/wave.wav'
+//   },
+//   { 
+//     id: 'leaves', 
+//     name: '树叶', 
+//     code: 'LEAVES', 
+//     icon: Leaf, 
+//     color: '#8b5cf6',
+//     audioUrl: 'public/audio/leaves.wav'
+//   },
+//   { 
+//     id: 'fire', 
+//     name: '篝火', 
+//     code: 'FIRE', 
+//     icon: Flame, 
+//     color: '#ff0040',
+//     audioUrl: 'public/audio/fire.mp3'
+//   },
+//   { 
+//     id: 'chewing', 
+//     name: '咀嚼', 
+//     code: 'CHEW', 
+//     icon: Cookie, 
+//     color: '#fbbf24',
+//     audioUrl: 'public/audio/chewing.wav'
+//   },
 // ];
 
-// // Web Audio API Sound Generator
-// class SoundGenerator {
+// // Web Audio API Sound Player (使用外部音频文件)
+// class SoundPlayer {
 //   private audioContext: AudioContext | null = null;
 //   private gainNode: GainNode | null = null;
-//   private noiseNode: AudioBufferSourceNode | null = null;
+//   private audioBuffer: AudioBuffer | null = null;
+//   private audioSource: AudioBufferSourceNode | null = null;
 //   private analyser: AnalyserNode | null = null;
 //   private isPlaying = false;
+//   private audioUrl: string;
+//   private isLoading = false;
 
-//   constructor() {
+//   constructor(audioUrl: string) {
 //     this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
 //     this.analyser = this.audioContext.createAnalyser();
 //     this.analyser.fftSize = 64;
+//     this.audioUrl = audioUrl;
 //   }
 
+//   // 加载音频文件
+//   async load(): Promise<void> {
+//     if (this.audioBuffer || this.isLoading) return;
+    
+//     this.isLoading = true;
+//     try {
+//       const response = await fetch(this.audioUrl);
+//       const arrayBuffer = await response.arrayBuffer();
+//       this.audioBuffer = await this.audioContext!.decodeAudioData(arrayBuffer);
+//     } catch (error) {
+//       console.error('Failed to load audio:', error);
+//       // 回退到白噪声生成
+//       this.audioBuffer = this.createNoiseBuffer();
+//     } finally {
+//       this.isLoading = false;
+//     }
+//   }
+
+//   // 备用：如果加载失败，创建白噪声
 //   private createNoiseBuffer(): AudioBuffer {
 //     const bufferSize = this.audioContext!.sampleRate * 2;
 //     const buffer = this.audioContext!.createBuffer(1, bufferSize, this.audioContext!.sampleRate);
@@ -43,81 +102,37 @@
 //     return buffer;
 //   }
 
-//   private createFilteredNoise(type: string): void {
+//   async play(): Promise<void> {
 //     if (!this.audioContext || !this.analyser) return;
-
-//     this.noiseNode = this.audioContext.createBufferSource();
-//     this.noiseNode.buffer = this.createNoiseBuffer();
-//     this.noiseNode.loop = true;
-
-//     const filter = this.audioContext.createBiquadFilter();
     
-//     switch (type) {
-//       case 'rain':
-//         filter.type = 'lowpass';
-//         filter.frequency.value = 800;
-//         filter.Q.value = 0.5;
-//         break;
-//       case 'waves':
-//         filter.type = 'lowpass';
-//         filter.frequency.value = 400;
-//         filter.Q.value = 0.3;
-//         break;
-//       case 'leaves':
-//         filter.type = 'bandpass';
-//         filter.frequency.value = 2000;
-//         filter.Q.value = 1;
-//         break;
-//       case 'fire':
-//         filter.type = 'lowpass';
-//         filter.frequency.value = 600;
-//         filter.Q.value = 0.7;
-//         break;
-//       case 'chewing':
-//         filter.type = 'bandpass';
-//         filter.frequency.value = 800;
-//         filter.Q.value = 2;
-//         break;
-//       default:
-//         filter.type = 'lowpass';
-//         filter.frequency.value = 1000;
+//     if (!this.audioBuffer) {
+//       await this.load();
 //     }
+
+//     if (this.isPlaying) {
+//       this.stop();
+//     }
+
+//     this.audioSource = this.audioContext.createBufferSource();
+//     this.audioSource.buffer = this.audioBuffer;
+//     this.audioSource.loop = true;
 
 //     this.gainNode = this.audioContext.createGain();
 //     this.gainNode.gain.value = 0.5;
 
-//     // Add modulation for natural variation
-//     if (type === 'waves' || type === 'fire') {
-//       const lfo = this.audioContext.createOscillator();
-//       const lfoGain = this.audioContext.createGain();
-//       lfo.frequency.value = type === 'waves' ? 0.1 : 2;
-//       lfoGain.gain.value = type === 'waves' ? 0.3 : 0.15;
-//       lfo.connect(lfoGain);
-//       lfoGain.connect(this.gainNode.gain);
-//       lfo.start();
-//     }
-
-//     this.noiseNode.connect(filter);
-//     filter.connect(this.gainNode);
+//     this.audioSource.connect(this.gainNode);
 //     this.gainNode.connect(this.analyser);
 //     this.analyser.connect(this.audioContext.destination);
 
-//     this.noiseNode.start();
-//   }
-
-//   play(type: string): void {
-//     if (this.isPlaying) {
-//       this.stop();
-//     }
-//     this.createFilteredNoise(type);
+//     this.audioSource.start();
 //     this.isPlaying = true;
 //   }
 
 //   stop(): void {
-//     if (this.noiseNode) {
-//       this.noiseNode.stop();
-//       this.noiseNode.disconnect();
-//       this.noiseNode = null;
+//     if (this.audioSource) {
+//       this.audioSource.stop();
+//       this.audioSource.disconnect();
+//       this.audioSource = null;
 //     }
 //     this.isPlaying = false;
 //   }
@@ -137,7 +152,7 @@
 //   }
 // }
 
-// // Spectrum Visualizer Component
+// // Spectrum Visualizer Component (保持不变)
 // function SpectrumVisualizer({ analyser, color, isPlaying }: { analyser: AnalyserNode | null; color: string; isPlaying: boolean }) {
 //   const canvasRef = useRef<HTMLCanvasElement>(null);
 //   const animationRef = useRef<number>(0);
@@ -220,23 +235,66 @@
 //   const [volumes, setVolumes] = useState<Record<string, number>>({
 //     rain: 0.5, waves: 0.5, leaves: 0.5, fire: 0.5, chewing: 0.5,
 //   });
-//   const soundGeneratorsRef = useRef<Record<string, SoundGenerator>>({});
+//   const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({});
+//   const soundPlayersRef = useRef<Record<string, SoundPlayer>>({});
 
-//   const toggleSound = useCallback((soundId: string) => {
+//   // 预加载所有音频
+//   useEffect(() => {
+//     const preloadAudios = async () => {
+//       for (const sound of soundOptions) {
+//         try {
+//           setLoadingStates(prev => ({ ...prev, [sound.id]: true }));
+//           const player = new SoundPlayer(sound.audioUrl);
+//           soundPlayersRef.current[sound.id] = player;
+//           await player.load();
+//         } catch (error) {
+//           console.error(`Failed to preload ${sound.name}:`, error);
+//         } finally {
+//           setLoadingStates(prev => ({ ...prev, [sound.id]: false }));
+//         }
+//       }
+//     };
+
+//     preloadAudios();
+
+//     return () => {
+//       Object.values(soundPlayersRef.current).forEach(player => {
+//         player.stop();
+//       });
+//       soundPlayersRef.current = {};
+//     };
+//   }, []);
+
+//   const toggleSound = useCallback(async (soundId: string) => {
 //     const newActiveSounds = new Set(activeSounds);
     
 //     if (activeSounds.has(soundId)) {
 //       newActiveSounds.delete(soundId);
-//       if (soundGeneratorsRef.current[soundId]) {
-//         soundGeneratorsRef.current[soundId].stop();
-//         delete soundGeneratorsRef.current[soundId];
+//       if (soundPlayersRef.current[soundId]) {
+//         soundPlayersRef.current[soundId].stop();
 //       }
 //     } else {
-//       newActiveSounds.add(soundId);
-//       const generator = new SoundGenerator();
-//       soundGeneratorsRef.current[soundId] = generator;
-//       generator.play(soundId);
-//       generator.setVolume(volumes[soundId]);
+//       try {
+//         const player = soundPlayersRef.current[soundId];
+//         if (!player) {
+//           // 如果预加载失败，动态创建
+//           const soundOption = soundOptions.find(s => s.id === soundId);
+//           if (!soundOption) return;
+          
+//           const newPlayer = new SoundPlayer(soundOption.audioUrl);
+//           soundPlayersRef.current[soundId] = newPlayer;
+//           await newPlayer.load();
+//           await newPlayer.play();
+//           newPlayer.setVolume(volumes[soundId]);
+//         } else {
+//           await player.play();
+//           player.setVolume(volumes[soundId]);
+//         }
+//         newActiveSounds.add(soundId);
+//       } catch (error) {
+//         console.error('Failed to play audio:', error);
+//         return;
+//       }
 //     }
     
 //     setActiveSounds(newActiveSounds);
@@ -244,47 +302,35 @@
 
 //   const handleVolumeChange = useCallback((soundId: string, volume: number) => {
 //     setVolumes(prev => ({ ...prev, [soundId]: volume }));
-//     if (soundGeneratorsRef.current[soundId]) {
-//       soundGeneratorsRef.current[soundId].setVolume(volume);
+//     if (soundPlayersRef.current[soundId]) {
+//       soundPlayersRef.current[soundId].setVolume(volume);
 //     }
 //   }, []);
 
 //   const stopAllSounds = useCallback(() => {
-//     Object.values(soundGeneratorsRef.current).forEach(generator => {
-//       generator.stop();
+//     Object.values(soundPlayersRef.current).forEach(player => {
+//       player.stop();
 //     });
-//     soundGeneratorsRef.current = {};
 //     setActiveSounds(new Set());
 //   }, []);
 
-//   useEffect(() => {
-//     return () => {
-//       stopAllSounds();
-//     };
-//   }, [stopAllSounds]);
+//   // 原有的清理逻辑保持不变...
 
 //   return (
 //     <section id="audio-matrix" className="min-h-screen py-20 px-4 sm:px-6 lg:px-8 relative">
-//       {/* Section Header */}
+//       {/* Section Header - 保持不变 */}
 //       <div className="max-w-7xl mx-auto mb-12">
-//         <div className="flex items-center gap-4 mb-4">
-//           <div className="w-1 h-12 bg-gradient-to-b from-[#00f5ff] to-[#ff00ff]" />
-//           <div>
-//             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white glitch" data-text="AUDIO_MATRIX">
-//               <span className="text-[#00f5ff]">AUDIO</span>_MATRIX
-//             </h2>
-//             <p className="text-[#6b7280] font-mono text-sm mt-1">// 音频矩阵 // 选择你的环境音</p>
-//           </div>
-//         </div>
+//         {/* ... */}
 //       </div>
 
 //       {/* Sound Cards Grid */}
 //       <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
 //         {soundOptions.map((sound, index) => {
 //           const isActive = activeSounds.has(sound.id);
+//           const isLoading = loadingStates[sound.id] || false;
 //           const Icon = sound.icon;
-//           const generator = soundGeneratorsRef.current[sound.id];
-//           const analyser = generator?.getAnalyser() || null;
+//           const player = soundPlayersRef.current[sound.id];
+//           const analyser = player?.getAnalyser() || null;
           
 //           return (
 //             <div
@@ -295,11 +341,19 @@
 //                   ? 'cyber-card scale-105' 
 //                   : 'bg-[#12121a]/50 border border-[#00f5ff]/10 hover:border-[#00f5ff]/30'
 //                 }
+//                 ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}
 //               `}
 //               style={{
 //                 animationDelay: `${index * 0.1}s`,
 //               }}
 //             >
+//               {/* Loading Indicator */}
+//               {isLoading && (
+//                 <div className="absolute inset-0 bg-[#12121a]/80 flex items-center justify-center z-10">
+//                   <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2" style={{ borderColor: sound.color }} />
+//                 </div>
+//               )}
+
 //               {/* Spectrum Visualizer */}
 //               <div className="h-12 bg-[#0a0a0f] border-b border-[#00f5ff]/10">
 //                 <SpectrumVisualizer analyser={analyser} color={sound.color} isPlaying={isActive} />
@@ -343,10 +397,12 @@
 
 //                 {/* Play/Pause Button */}
 //                 <button
-//                   onClick={() => toggleSound(sound.id)}
+//                   onClick={() => !isLoading && toggleSound(sound.id)}
+//                   disabled={isLoading}
 //                   className={`
 //                     w-full py-3 rounded-lg flex items-center justify-center gap-2
 //                     transition-all duration-300 font-mono text-sm
+//                     ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}
 //                     ${isActive 
 //                       ? 'text-white' 
 //                       : 'text-[#6b7280] hover:text-[#e0e0e0]'
@@ -358,7 +414,12 @@
 //                     boxShadow: isActive ? `0 0 15px ${sound.color}40` : 'none',
 //                   }}
 //                 >
-//                   {isActive ? (
+//                   {isLoading ? (
+//                     <>
+//                       <div className="animate-spin h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
+//                       <span>LOADING</span>
+//                     </>
+//                   ) : isActive ? (
 //                     <>
 //                       <Pause className="w-4 h-4" />
 //                       <span>STOP</span>
@@ -395,7 +456,7 @@
 //               </div>
 
 //               {/* Active Indicator */}
-//               {isActive && (
+//               {isActive && !isLoading && (
 //                 <div 
 //                   className="absolute top-2 right-2 w-2 h-2 rounded-full animate-pulse"
 //                   style={{ backgroundColor: sound.color, boxShadow: `0 0 10px ${sound.color}` }}
@@ -428,9 +489,13 @@
 //     </section>
 //   );
 // }
-
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { CloudRain, Waves, Leaf, Flame, Cookie, Play, Pause, Volume2, Activity } from 'lucide-react';
+import { 
+  CloudRain, Waves, Leaf, Flame, Cookie, 
+  Play, Pause, Volume2, Activity,
+  // 新的5个声音图标
+  Moon, Sunrise, Wind, Droplets, Music 
+} from 'lucide-react';
 
 interface SoundOption {
   id: string;
@@ -438,17 +503,18 @@ interface SoundOption {
   code: string;
   icon: React.ElementType;
   color: string;
-  audioUrl: string; // 新增：音频文件URL
+  audioUrl: string;
 }
 
 const soundOptions: SoundOption[] = [
+  // 原有5个
   { 
     id: 'rain', 
     name: '雨声', 
     code: 'RAIN', 
     icon: CloudRain, 
     color: '#00f5ff',
-    audioUrl: 'public/audio/rain.wav' // 假设音频文件放在 public/audio/ 目录下
+    audioUrl: '/audio/rain.wav'
   },
   { 
     id: 'waves', 
@@ -456,7 +522,7 @@ const soundOptions: SoundOption[] = [
     code: 'WAVES', 
     icon: Waves, 
     color: '#00ff88',
-    audioUrl: 'public/audio/wave.wav'
+    audioUrl: '/audio/wave.wav'
   },
   { 
     id: 'leaves', 
@@ -464,7 +530,7 @@ const soundOptions: SoundOption[] = [
     code: 'LEAVES', 
     icon: Leaf, 
     color: '#8b5cf6',
-    audioUrl: 'public/audio/leaves.wav'
+    audioUrl: '/audio/leaves.wav'
   },
   { 
     id: 'fire', 
@@ -472,7 +538,7 @@ const soundOptions: SoundOption[] = [
     code: 'FIRE', 
     icon: Flame, 
     color: '#ff0040',
-    audioUrl: 'public/audio/fire.mp3'
+    audioUrl: '/audio/fire.mp3'
   },
   { 
     id: 'chewing', 
@@ -480,7 +546,49 @@ const soundOptions: SoundOption[] = [
     code: 'CHEW', 
     icon: Cookie, 
     color: '#fbbf24',
-    audioUrl: 'public/audio/chewing.wav'
+    audioUrl: '/audio/chewing.wav'
+  },
+  
+  // 新增5个声音
+  { 
+    id: 'night', 
+    name: '夏夜', 
+    code: 'NIGHT', 
+    icon: Moon, 
+    color: '#c084fc', // 紫色
+    audioUrl: '/audio/summer.wav'
+  },
+  { 
+    id: 'morning', 
+    name: '清晨', 
+    code: 'MORNING', 
+    icon: Sunrise, 
+    color: '#fcd34d', // 金色
+    audioUrl: '/audio/morning.wav'
+  },
+  { 
+    id: 'wind', 
+    name: '微风', 
+    code: 'BREEZE', 
+    icon: Wind, 
+    color: '#6ee7b7', // 薄荷绿
+    audioUrl: '/audio/wind.wav'
+  },
+  { 
+    id: 'stream', 
+    name: '溪流', 
+    code: 'STREAM', 
+    icon: Droplets, 
+    color: '#38bdf8', // 天蓝
+    audioUrl: '/audio/creek.mp3'
+  },
+  { 
+    id: 'ambient', 
+    name: '氛围', 
+    code: 'AMBIENT', 
+    icon: Music, 
+    color: '#f472b6', // 粉红
+    audioUrl: '/audio/typing.mp3'
   },
 ];
 
@@ -494,6 +602,7 @@ class SoundPlayer {
   private isPlaying = false;
   private audioUrl: string;
   private isLoading = false;
+  private loadPromise: Promise<void> | null = null;
 
   constructor(audioUrl: string) {
     this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
@@ -502,22 +611,29 @@ class SoundPlayer {
     this.audioUrl = audioUrl;
   }
 
-  // 加载音频文件
+  // 加载音频文件 - 改为可共享的Promise，避免重复加载
   async load(): Promise<void> {
-    if (this.audioBuffer || this.isLoading) return;
+    if (this.audioBuffer) return;
+    if (this.loadPromise) return this.loadPromise;
     
     this.isLoading = true;
-    try {
-      const response = await fetch(this.audioUrl);
-      const arrayBuffer = await response.arrayBuffer();
-      this.audioBuffer = await this.audioContext!.decodeAudioData(arrayBuffer);
-    } catch (error) {
-      console.error('Failed to load audio:', error);
-      // 回退到白噪声生成
-      this.audioBuffer = this.createNoiseBuffer();
-    } finally {
-      this.isLoading = false;
-    }
+    this.loadPromise = (async () => {
+      try {
+        const response = await fetch(this.audioUrl);
+        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        const arrayBuffer = await response.arrayBuffer();
+        this.audioBuffer = await this.audioContext!.decodeAudioData(arrayBuffer);
+        console.log(`Loaded audio: ${this.audioUrl}`);
+      } catch (error) {
+        console.error('Failed to load audio, fallback to noise:', error);
+        // 回退到白噪声生成
+        this.audioBuffer = this.createNoiseBuffer();
+      } finally {
+        this.isLoading = false;
+      }
+    })();
+    
+    return this.loadPromise;
   }
 
   // 备用：如果加载失败，创建白噪声
@@ -535,6 +651,11 @@ class SoundPlayer {
 
   async play(): Promise<void> {
     if (!this.audioContext || !this.analyser) return;
+    
+    // 恢复AudioContext（如果被挂起）
+    if (this.audioContext.state === 'suspended') {
+      await this.audioContext.resume();
+    }
     
     if (!this.audioBuffer) {
       await this.load();
@@ -561,7 +682,11 @@ class SoundPlayer {
 
   stop(): void {
     if (this.audioSource) {
-      this.audioSource.stop();
+      try {
+        this.audioSource.stop();
+      } catch (e) {
+        // 忽略已停止的错误
+      }
       this.audioSource.disconnect();
       this.audioSource = null;
     }
@@ -580,6 +705,11 @@ class SoundPlayer {
 
   getIsPlaying(): boolean {
     return this.isPlaying;
+  }
+
+  // 获取加载状态
+  getIsLoading(): boolean {
+    return this.isLoading;
   }
 }
 
@@ -663,68 +793,49 @@ function SpectrumVisualizer({ analyser, color, isPlaying }: { analyser: Analyser
 
 export default function WhiteNoiseSection() {
   const [activeSounds, setActiveSounds] = useState<Set<string>>(new Set());
-  const [volumes, setVolumes] = useState<Record<string, number>>({
-    rain: 0.5, waves: 0.5, leaves: 0.5, fire: 0.5, chewing: 0.5,
-  });
+  const [volumes, setVolumes] = useState<Record<string, number>>(
+    soundOptions.reduce((acc, sound) => ({ ...acc, [sound.id]: 0.5 }), {})
+  );
   const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({});
   const soundPlayersRef = useRef<Record<string, SoundPlayer>>({});
 
-  // 预加载所有音频
-  useEffect(() => {
-    const preloadAudios = async () => {
-      for (const sound of soundOptions) {
-        try {
-          setLoadingStates(prev => ({ ...prev, [sound.id]: true }));
-          const player = new SoundPlayer(sound.audioUrl);
-          soundPlayersRef.current[sound.id] = player;
-          await player.load();
-        } catch (error) {
-          console.error(`Failed to preload ${sound.name}:`, error);
-        } finally {
-          setLoadingStates(prev => ({ ...prev, [sound.id]: false }));
-        }
-      }
-    };
-
-    preloadAudios();
-
-    return () => {
-      Object.values(soundPlayersRef.current).forEach(player => {
-        player.stop();
-      });
-      soundPlayersRef.current = {};
-    };
-  }, []);
+  // 按需加载 - 移除预加载useEffect，改为在toggle时动态加载
 
   const toggleSound = useCallback(async (soundId: string) => {
     const newActiveSounds = new Set(activeSounds);
     
     if (activeSounds.has(soundId)) {
+      // 停止播放
       newActiveSounds.delete(soundId);
       if (soundPlayersRef.current[soundId]) {
         soundPlayersRef.current[soundId].stop();
       }
     } else {
+      // 开始播放 - 动态加载
       try {
-        const player = soundPlayersRef.current[soundId];
+        // 设置加载状态
+        setLoadingStates(prev => ({ ...prev, [soundId]: true }));
+        
+        // 获取或创建播放器
+        let player = soundPlayersRef.current[soundId];
         if (!player) {
-          // 如果预加载失败，动态创建
           const soundOption = soundOptions.find(s => s.id === soundId);
           if (!soundOption) return;
           
-          const newPlayer = new SoundPlayer(soundOption.audioUrl);
-          soundPlayersRef.current[soundId] = newPlayer;
-          await newPlayer.load();
-          await newPlayer.play();
-          newPlayer.setVolume(volumes[soundId]);
-        } else {
-          await player.play();
-          player.setVolume(volumes[soundId]);
+          player = new SoundPlayer(soundOption.audioUrl);
+          soundPlayersRef.current[soundId] = player;
         }
+        
+        // 加载并播放
+        await player.load();
+        await player.play();
+        player.setVolume(volumes[soundId]);
+        
         newActiveSounds.add(soundId);
       } catch (error) {
         console.error('Failed to play audio:', error);
-        return;
+      } finally {
+        setLoadingStates(prev => ({ ...prev, [soundId]: false }));
       }
     }
     
@@ -745,17 +856,49 @@ export default function WhiteNoiseSection() {
     setActiveSounds(new Set());
   }, []);
 
-  // 原有的清理逻辑保持不变...
+  // 清理
+  useEffect(() => {
+    return () => {
+      stopAllSounds();
+    };
+  }, [stopAllSounds]);
+
+  // 初始化AudioContext（用户交互时自动恢复）
+  useEffect(() => {
+    const handleUserInteraction = () => {
+      Object.values(soundPlayersRef.current).forEach(player => {
+        if (player.getIsPlaying()) {
+          // 重新播放时会自动恢复context
+        }
+      });
+    };
+    
+    window.addEventListener('click', handleUserInteraction);
+    window.addEventListener('touchstart', handleUserInteraction);
+    
+    return () => {
+      window.removeEventListener('click', handleUserInteraction);
+      window.removeEventListener('touchstart', handleUserInteraction);
+    };
+  }, []);
 
   return (
     <section id="audio-matrix" className="min-h-screen py-20 px-4 sm:px-6 lg:px-8 relative">
-      {/* Section Header - 保持不变 */}
+      {/* Section Header */}
       <div className="max-w-7xl mx-auto mb-12">
-        {/* ... */}
+        <div className="flex items-center gap-4 mb-4">
+          <div className="w-1 h-12 bg-gradient-to-b from-[#00f5ff] to-[#ff00ff]" />
+          <div>
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white glitch" data-text="AUDIO_MATRIX">
+              <span className="text-[#00f5ff]">AUDIO</span>_MATRIX
+            </h2>
+            <p className="text-[#6b7280] font-mono text-sm mt-1">// 音频矩阵 // 选择你的环境音</p>
+          </div>
+        </div>
       </div>
 
-      {/* Sound Cards Grid */}
-      <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      {/* Sound Cards Grid - 响应式网格 */}
+      <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {soundOptions.map((sound, index) => {
           const isActive = activeSounds.has(sound.id);
           const isLoading = loadingStates[sound.id] || false;
@@ -877,9 +1020,9 @@ export default function WhiteNoiseSection() {
                       step="0.01"
                       value={volumes[sound.id]}
                       onChange={(e) => handleVolumeChange(sound.id, parseFloat(e.target.value))}
-                      className="flex-1"
+                      className="flex-1 h-2 rounded-lg appearance-none cursor-pointer"
                       style={{ 
-                        background: `linear-gradient(90deg, ${sound.color}, ${sound.color}60)` 
+                        background: `linear-gradient(90deg, ${sound.color}, ${sound.color}60)`,
                       }}
                     />
                   </div>
@@ -903,7 +1046,7 @@ export default function WhiteNoiseSection() {
         <div className="flex items-center gap-4">
           <Activity className="w-5 h-5 text-[#00f5ff]" />
           <span className="font-mono text-sm text-[#6b7280]">
-            ACTIVE_CHANNELS: <span className="text-[#00f5ff]">{activeSounds.size}</span>/5
+            ACTIVE_CHANNELS: <span className="text-[#00f5ff]">{activeSounds.size}</span>/{soundOptions.length}
           </span>
         </div>
         
